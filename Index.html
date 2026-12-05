@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A1A40">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>RWRC Scan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;600&family=Roboto+Serif:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0A1A40;--royal:#1A3070;--gold:#C8920A;--lgold:#E8C870;--cream:#F8F0DC;--ink:#0A1A40;--muted:#5A6585;--line:#DCCB9E;--ok:#2F7D5B;--bad:#B3412B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font:15px 'Inconsolata',monospace}
+h1,h2,button,.serif,select,label{font-family:'Roboto Serif',serif}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--navy);color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+header b{font:700 16px 'Roboto Serif',serif;flex:1;color:var(--lgold)}
+#net,#pending{font-size:12px;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.18)}
+main{flex:1;overflow:auto;padding:12px 14px 16px}
+.view{display:none}.view.on{display:block}
+nav{display:flex;background:#fff;border-top:2px solid var(--navy);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:13px;color:var(--navy);font-weight:600}
+nav button.on{background:var(--navy);color:#fff}
+select,input[type=text],input[type=password],input[type=url]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;color:var(--ink)}
+button.b{border:0;border-radius:6px;padding:11px 16px;font-size:14px;color:#fff;background:var(--royal);cursor:pointer}
+button.b.go{background:var(--gold);color:var(--navy);font-weight:700}button.b.ok{background:var(--navy)}button.b:disabled{opacity:.5}
+.cam{position:relative;margin-top:10px;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:1/1;max-height:46vh;width:100%}
+.cam video{width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;inset:18%;border:3px solid var(--lgold);border-radius:14px;pointer-events:none}
+#banner{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;color:#fff;transform:translateY(100%);transition:transform .12s}
+#banner.show{transform:none}
+#banner .t{font:700 20px 'Roboto Serif',serif}#banner .s{font-size:13px;opacity:.9}
+#banner.ok{background:var(--ok)}#banner.warn{background:var(--lgold);color:var(--navy)}#banner.bad{background:var(--bad)}
+.count{margin:12px 0 6px;display:flex;align-items:baseline;gap:10px}
+#cnt{font:700 30px 'Roboto Serif',serif;color:var(--navy)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:10px}.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+ul{list-style:none;padding:0;margin:8px 0}
+li.it{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:6px}
+li.it .nm{flex:1;font-family:'Roboto Serif',serif;font-size:14px}li.it small{color:var(--muted)}
+li.it button{border:0;border-radius:5px;padding:6px 10px;color:#fff;background:var(--royal);font-size:12px}
+.seg{display:flex;margin:8px 0}.seg button{flex:1;border:1px solid var(--navy);background:#fff;padding:9px;font-size:13px;color:var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+label{display:block;font-size:12px;font-weight:600;color:var(--navy);margin:12px 0 4px}
+.note{font-size:12px;color:var(--muted);font-family:'Roboto Serif',serif;font-style:italic;margin:8px 0}
+#toast{position:fixed;left:12px;right:12px;top:60px;background:var(--ink);color:#fff;padding:10px 12px;border-radius:6px;display:none;z-index:9;font-size:13px}
+/* cards */
+#print{display:none}
+.card{width:85.6mm;height:54mm;border:.2mm dashed #999;display:flex;flex-direction:column;overflow:hidden;background:#fff;break-inside:avoid;font-family:'Inconsolata',monospace}
+.card .band{background:#0A1A40;color:#F8F0DC;font:700 9pt 'Roboto Serif',serif;padding:2.2mm 4mm;display:flex;align-items:center;gap:2mm;letter-spacing:.3px}
+.card .band img{height:6mm}
+.card .body{flex:1;display:flex;align-items:center;padding:2mm 4mm;gap:3mm;border-bottom:1.6mm solid #C8920A}
+.card .info{flex:1;min-width:0}.card .nm{font:700 11.5pt/1.15 'Roboto Serif',serif;color:#0A1A40;word-break:break-word}
+.card .id{font:600 11pt 'Inconsolata',monospace;color:#1A3070;margin-top:1.5mm}.card .pr{font:9pt 'Roboto Serif',serif;color:#5A6585;margin-top:1mm}
+.card .qr{width:31mm;height:31mm;image-rendering:pixelated}
+#cardsOut{display:grid;grid-template-columns:repeat(auto-fill,minmax(85.6mm,1fr));gap:6px;margin-top:10px;overflow:auto}
+@media print{
+ @page{size:A4;margin:12mm 9mm}
+ body>*{display:none!important}
+ #print{display:grid!important;grid-template-columns:repeat(2,85.6mm);gap:0;justify-content:center}
+ .card{border:.2mm dashed #bbb}
+}
+</style></head>
+<body>
+<div id="app">
+ <header><b>RWRC Scan</b><span id="pending"></span><span id="net"></span></header>
+ <main>
+  <section id="v-scan" class="view on">
+   <select id="sess"></select>
+   <div class="cam"><video id="vid" playsinline muted></video><div class="frame"></div><div id="banner"><div class="t"></div><div class="s"></div></div></div>
+   <div class="count"><div id="cnt">0 / 0</div><span class="serif">present</span></div>
+   <div class="bar"><i id="fill"></i></div>
+   <div class="row"><button class="b ok" id="camBtn">Start camera</button><button class="b" id="undoBtn">Undo last</button></div>
+   <ul id="recent"></ul>
+  </section>
+  <section id="v-list" class="view">
+   <input type="text" id="q" placeholder="Search name or ID">
+   <div class="seg"><button id="sgNot" class="on">Not yet</button><button id="sgPres">Present</button></div>
+   <div id="listInfo" class="note"></div>
+   <ul id="list"></ul>
+  </section>
+  <section id="v-cards" class="view">
+   <label>Card header text</label><input type="text" id="hdrTxt" value="RWRC Review Center">
+   <label>Logo (optional, used for this print only)</label><input type="file" id="logo" accept="image/*">
+   <label>Program</label><select id="fProg"></select>
+   <label>Specialization</label><select id="fSpec"></select>
+   <div class="row"><button class="b go" id="showCards">Preview cards</button><button class="b ok" id="printCards">Print</button></div>
+   <div class="note">Cards print 10 per A4 page (85.6 × 54 mm). Set the browser's print scale to 100% and margins to default.</div>
+   <div id="cardMsg" class="note"></div>
+   <div id="cardsOut"></div>
+  </section>
+  <section id="v-set" class="view">
+   <label>Scanner API URL (from Class Record > QR > Show API URL)</label><input type="url" id="url" placeholder="https://script.google.com/macros/s/.../exec">
+   <label>PIN</label><input type="password" id="pin" autocomplete="off">
+   <label>This device's name (shows in the scan log)</label><input type="text" id="dev" placeholder="e.g. Sai phone">
+   <div class="row"><button class="b go" id="connect">Connect</button><button class="b" id="signout">Sign out</button></div>
+   <div id="setMsg" class="note"></div>
+   <div class="note">Sign out on shared phones: it deletes the saved PIN and student list from the device.</div>
+  </section>
+ </main>
+ <nav><button data-v="scan" class="on">Scan</button><button data-v="list">List</button><button data-v="cards">Cards</button><button data-v="set">Settings</button></nav>
+</div>
+<div id="toast"></div>
+<div id="print"></div>
+<script>
+// ---- load libraries with a fallback host
+function loadLib(urls,test,cb){var i=0;(function next(){if(test()){cb&&cb();return}if(i>=urls.length)return;var s=document.createElement('script');s.src=urls[i++];s.onload=next;s.onerror=next;document.head.appendChild(s)})()}
+loadLib(['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'],function(){return window.jsQR});
+loadLib(['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'],function(){return window.qrcode});
+
+const $=id=>document.getElementById(id);
+const S={cfg:JSON.parse(localStorage.getItem('rw_cfg')||'{}'),roster:[],map:{},byId:{},sessions:[],sess:null,present:new Set(),appl:new Set(),
+  queue:JSON.parse(localStorage.getItem('rw_queue')||'[]'),recent:[],syncing:false,stream:null,last:{},cool:0,seg:'not',logo:''};
+let actx=null;
+
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none'},3500)}
+function persistQ(){localStorage.setItem('rw_queue',JSON.stringify(S.queue));updatePending()}
+function updatePending(err){var p=$('pending');p.textContent=S.queue.length?('● '+S.queue.length+' unsynced'):'';p.title=err||''}
+function netState(){$('net').textContent=navigator.onLine?'online':'offline'}
+window.addEventListener('online',function(){netState();sync()});window.addEventListener('offline',netState);netState();
+
+async function api(action,body){
+  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},action==='scan'?20000:10000);
+  try{
+    var r=await fetch(S.cfg.url,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:action,pin:S.cfg.pin},body||{}))});
+    var j=await r.json();if(!j.ok)throw new Error(j.error||'Server error');return j;
+  }catch(e){if(e.name==='AbortError')throw new Error('No response (weak signal)');throw e}
+  finally{clearTimeout(to)}
+}
+
+// ---- navigation
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+  document.querySelectorAll('.view').forEach(function(v){v.classList.remove('on')});$('v-'+b.dataset.v).classList.add('on');
+  if(b.dataset.v==='list')renderList();}});
+function go(v){document.querySelector('nav button[data-v="'+v+'"]').click()}
+
+// ---- connect / data
+function index(){S.map={};S.byId={};S.roster.forEach(function(s){S.map[s.t]=s;S.byId[s.id]=s})}
+function localISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function sessLabel(s){return s.date+' · '+(s.area||'(no area)')+(s.group&&s.group!=='All'?' · '+s.group:'')+(s.topic?' · '+s.topic:'')}
+function fillSessions(){
+  var sel=$('sess');sel.innerHTML='';
+  S.sessions.forEach(function(s,i){var o=document.createElement('option');o.value=i;o.textContent=sessLabel(s);sel.appendChild(o)});
+  if(!S.sessions.length){S.sess=null;return}
+  var today=localISO(new Date()),pick=S.sessions.findIndex(function(s){return s.date===today});
+  if(pick<0){var past=S.sessions.filter(function(s){return s.date<today});pick=past.length?S.sessions.indexOf(past[past.length-1]):0}
+  sel.value=pick;S.sess=S.sessions[pick];
+}
+$('sess').onchange=function(){S.sess=S.sessions[+this.value];S.present=new Set();S.appl=new Set();renderCount();loadLive()};
+async function connect(){
+  $('setMsg').textContent='Connecting…';
+  try{
+    var j=await api('init');S.roster=j.roster;S.sessions=j.sessions;
+    localStorage.setItem('rw_cache',JSON.stringify({roster:j.roster,sessions:j.sessions}));
+    index();fillSessions();fillFilters();await loadLive();
+    $('setMsg').textContent='Connected. '+j.roster.length+' students with QR codes'+(j.noToken?(' — '+j.noToken+' still have none (run Assign missing QR codes in the sheet)'):'')+'.';
+    return true;
+  }catch(e){
+    var c=JSON.parse(localStorage.getItem('rw_cache')||'null');
+    if(c&&S.cfg.url){S.roster=c.roster;S.sessions=c.sessions;index();fillSessions();fillFilters();$('setMsg').textContent='Offline mode (saved list). '+e.message}
+    else $('setMsg').textContent='Could not connect: '+e.message;
+    return false;
+  }
+}
+async function loadLive(){
+  if(!S.sess)return;
+  try{
+    var j=await api('live',{col:S.sess.col,date:S.sess.date});
+    S.present=new Set(j.presentIds);S.appl=new Set(j.applicableIds);
+    S.queue.forEach(function(q){if(q.col===S.sess.col&&q.date===S.sess.date){var st=S.map[q.t];if(st)S.present.add(st.id)}});
+    renderCount();renderList();
+  }catch(e){if(/out of date/.test(e.message))toast(e.message)}
+}
+$('connect').onclick=async function(){
+  S.cfg={url:$('url').value.trim(),pin:$('pin').value,device:$('dev').value.trim()};
+  localStorage.setItem('rw_cfg',JSON.stringify(S.cfg));
+  if(await connect())go('scan');
+};
+$('signout').onclick=function(){if(confirm('Delete the saved PIN and student list from this device?')){localStorage.clear();location.reload()}};
+
+// ---- feedback
+function beep(kind){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);
+  o.frequency.value=kind===2?900:kind===1?520:180;o.type=kind===0?'sawtooth':'sine';g.gain.value=.15;o.start();o.stop(actx.currentTime+(kind===0?.3:.1))}catch(e){}
+  if(navigator.vibrate)navigator.vibrate(kind===2?40:[80,60,80]);
+}
+function flash(kind,t,s){var b=$('banner');b.className=kind+' show';b.querySelector('.t').textContent=t;b.querySelector('.s').textContent=s||'';clearTimeout(flash.h);flash.h=setTimeout(function(){b.classList.remove('show')},1500)}
+
+// ---- marking
+function handleCode(raw){
+  var now=Date.now();
+  if(raw.indexOf('RW:')!==0){if(now-S.cool>1500){flash('bad','Not an RWRC card');S.cool=now}return}
+  var t=raw.slice(3);if(S.last[t]&&now-S.last[t]<2500)return;S.last[t]=now;mark(t,'scan');
+}
+function mark(t,how){
+  if(!S.sess){flash('bad','Pick a session first');return}
+  var st=S.map[t];
+  if(!st){flash('bad','Unknown card');beep(0);return}
+  if(st.st!=='Active'){flash('bad',st.n,'Status: '+st.st);beep(0);return}
+  if(!S.appl.has(st.id)){flash('bad',st.n,'Not in this session\'s group');beep(0);return}
+  if(S.present.has(st.id)){flash('warn',st.n,'Already marked present');beep(1);return}
+  S.present.add(st.id);S.queue.push({t:t,ts:Date.now(),col:S.sess.col,date:S.sess.date,how:how});persistQ();
+  S.recent.unshift({id:st.id,n:st.n,t:t,time:new Date()});S.recent=S.recent.slice(0,10);
+  flash('ok',st.n,st.p+(st.s?' · '+st.s:''));beep(2);
+  renderCount();renderRecent();renderList();sync();
+}
+async function unmark(t){
+  var st=S.map[t];if(!st||!S.sess)return;
+  var qi=S.queue.findIndex(function(q){return q.t===t&&q.col===S.sess.col&&q.date===S.sess.date});
+  if(qi>=0){S.queue.splice(qi,1);persistQ()}
+  else{try{await api('undo',{col:S.sess.col,date:S.sess.date,t:t,device:S.cfg.device})}catch(e){toast(e.message);return}}
+  S.present.delete(st.id);S.recent=S.recent.filter(function(r){return r.t!==t});renderCount();renderRecent();renderList();
+}
+$('undoBtn').onclick=function(){if(S.recent[0])unmark(S.recent[0].t);else toast('Nothing to undo')};
+
+async function sync(){
+  if(S.syncing||!S.queue.length||!navigator.onLine)return;S.syncing=true;
+  try{
+    var first=S.queue[0],batch=S.queue.filter(function(q){return q.col===first.col&&q.date===first.date}).slice(0,60);
+    var j=await api('scan',{col:first.col,date:first.date,device:S.cfg.device||'',scans:batch.map(function(q){return{t:q.t,ts:q.ts,how:q.how}})});
+    S.queue=S.queue.filter(function(q){return batch.indexOf(q)<0});persistQ();
+    j.results.forEach(function(r){
+      if(r.result==='OK'||r.result==='DUPLICATE')return;
+      var st=S.map[r.t];if(st&&S.sess&&S.sess.col===first.col)S.present.delete(st.id);
+      toast((st?st.n:'Card')+': '+r.result+' (not recorded)');
+    });
+    renderCount();renderList();S.syncing=false;if(S.queue.length)sync();
+  }catch(e){S.syncing=false;updatePending(e.message);if(/out of date|PIN/.test(e.message))toast(e.message)}
+}
+setInterval(sync,4000);setInterval(loadLive,25000);
+
+// ---- rendering
+function renderCount(){
+  var n=0;S.appl.forEach(function(id){if(S.present.has(id))n++});
+  $('cnt').textContent=n+' / '+S.appl.size;$('fill').style.width=(S.appl.size?Math.round(100*n/S.appl.size):0)+'%';
+}
+function renderRecent(){
+  var ul=$('recent');ul.innerHTML='';
+  S.recent.forEach(function(r){var li=document.createElement('li');li.className='it';li.innerHTML='<span class="nm"></span><small></small>';
+    li.querySelector('.nm').textContent=r.n;li.querySelector('small').textContent=r.time.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});ul.appendChild(li)});
+}
+function renderList(){
+  if(!$('v-list').classList.contains('on'))return;
+  var q=$('q').value.trim().toLowerCase(),ul=$('list');ul.innerHTML='';
+  var rows=S.roster.filter(function(s){return S.appl.has(s.id)&&(S.seg==='not'?!S.present.has(s.id):S.present.has(s.id))&&(!q||s.n.toLowerCase().indexOf(q)>=0||s.id.toLowerCase().indexOf(q)>=0)});
+  rows.sort(function(a,b){return a.n.localeCompare(b.n)});
+  $('listInfo').textContent=rows.length+(S.seg==='not'?' not yet arrived':' present')+' (tap to '+(S.seg==='not'?'mark present':'undo')+')';
+  rows.slice(0,200).forEach(function(s){var li=document.createElement('li');li.className='it';li.innerHTML='<span class="nm"></span><small></small><button></button>';
+    li.querySelector('.nm').textContent=s.n;li.querySelector('small').textContent=s.id;var b=li.querySelector('button');b.textContent=S.seg==='not'?'Mark':'Undo';
+    b.onclick=function(){if(S.seg==='not')mark(s.t,'manual');else if(confirm('Undo '+s.n+'?'))unmark(s.t)};ul.appendChild(li)});
+}
+$('q').oninput=renderList;
+$('sgNot').onclick=function(){S.seg='not';$('sgNot').classList.add('on');$('sgPres').classList.remove('on');renderList()};
+$('sgPres').onclick=function(){S.seg='pres';$('sgPres').classList.add('on');$('sgNot').classList.remove('on');renderList()};
+
+// ---- camera
+$('camBtn').onclick=async function(){
+  if(S.stream){S.stream.getTracks().forEach(function(t){t.stop()});S.stream=null;$('vid').srcObject=null;this.textContent='Start camera';return}
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    var v=$('vid');v.srcObject=S.stream;await v.play();this.textContent='Stop camera';loop();
+    try{S.wl=await navigator.wakeLock.request('screen')}catch(e){}
+  }catch(e){toast('Camera: '+e.message)}
+};
+var cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+function loop(){
+  if(!S.stream)return;var v=$('vid');
+  if(v.videoWidth&&window.jsQR){var w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);
+    var d=cx.getImageData(0,0,w,h),q=jsQR(d.data,w,h,{inversionAttempts:'dontInvert'});if(q&&q.data)handleCode(q.data)}
+  setTimeout(function(){requestAnimationFrame(loop)},90);
+}
+
+// ---- cards
+function fillFilters(){
+  var progs=[],specs=[];S.roster.forEach(function(s){if(progs.indexOf(s.p)<0)progs.push(s.p);if(s.s&&specs.indexOf(s.s)<0)specs.push(s.s)});
+  $('fProg').innerHTML='<option value="">All programs</option>'+progs.sort().map(function(p){return'<option>'+p+'</option>'}).join('');
+  $('fSpec').innerHTML='<option value="">All specializations</option>'+specs.sort().map(function(p){return'<option>'+p+'</option>'}).join('');
+}
+$('logo').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){S.logo=r.result;buildCards()};r.readAsDataURL(f)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cardHTML(s){
+  var qr=qrcode(0,'M');qr.addData('RW:'+s.t);qr.make();
+  return '<div class="card"><div class="band">'+(S.logo?'<img src="'+S.logo+'">':'')+'<span>'+esc($('hdrTxt').value)+'</span></div><div class="body"><div class="info"><div class="nm">'+esc(s.n)+'</div><div class="id">'+esc(s.id)+'</div><div class="pr">'+esc(s.p+(s.s?' · '+s.s:''))+'</div></div><img class="qr" src="'+qr.createDataURL(10,0)+'"></div></div>';
+}
+function buildCards(){
+  if(!window.qrcode){toast('QR library still loading, try again');return 0}
+  var p=$('fProg').value,sp=$('fSpec').value;
+  var rows=S.roster.filter(function(s){return s.st!=='Dropped'&&(!p||s.p===p)&&(!sp||s.s===sp)}).sort(function(a,b){return a.n.localeCompare(b.n)});
+  var html=rows.map(cardHTML).join('');$('cardsOut').innerHTML=html;$('print').innerHTML=html;
+  $('cardMsg').textContent=rows.length+' cards ready.'+(S.roster.length?'':' Connect first.');return rows.length;
+}
+$('showCards').onclick=buildCards;
+$('printCards').onclick=function(){if(buildCards())setTimeout(function(){window.print()},300)};
+
+// ---- offline app shell
+if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+
+// ---- start
+$('url').value=S.cfg.url||'';$('pin').value=S.cfg.pin||'';$('dev').value=S.cfg.device||'';updatePending();
+if(S.cfg.url&&S.cfg.pin)connect();else go('set');
+</script>
+</body></html><!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A1A40">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>RWRC Scan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;600&family=Roboto+Serif:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0A1A40;--royal:#1A3070;--gold:#C8920A;--lgold:#E8C870;--cream:#F8F0DC;--ink:#0A1A40;--muted:#5A6585;--line:#DCCB9E;--ok:#2F7D5B;--bad:#B3412B}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font:15px 'Inconsolata',monospace}
+h1,h2,button,.serif,select,label{font-family:'Roboto Serif',serif}
+#app{display:flex;flex-direction:column;height:100%}
+header{background:var(--navy);color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+header b{font:700 16px 'Roboto Serif',serif;flex:1;color:var(--lgold)}
+#net,#pending{font-size:12px;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.18)}
+main{flex:1;overflow:auto;padding:12px 14px 16px}
+.view{display:none}.view.on{display:block}
+nav{display:flex;background:#fff;border-top:2px solid var(--navy);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:13px;color:var(--navy);font-weight:600}
+nav button.on{background:var(--navy);color:#fff}
+select,input[type=text],input[type=password],input[type=url]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff;font:inherit;color:var(--ink)}
+button.b{border:0;border-radius:6px;padding:11px 16px;font-size:14px;color:#fff;background:var(--royal);cursor:pointer}
+button.b.go{background:var(--gold);color:var(--navy);font-weight:700}button.b.ok{background:var(--navy)}button.b:disabled{opacity:.5}
+.cam{position:relative;margin-top:10px;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:1/1;max-height:46vh;width:100%}
+.cam video{width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;inset:18%;border:3px solid var(--lgold);border-radius:14px;pointer-events:none}
+#banner{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;color:#fff;transform:translateY(100%);transition:transform .12s}
+#banner.show{transform:none}
+#banner .t{font:700 20px 'Roboto Serif',serif}#banner .s{font-size:13px;opacity:.9}
+#banner.ok{background:var(--ok)}#banner.warn{background:var(--lgold);color:var(--navy)}#banner.bad{background:var(--bad)}
+.count{margin:12px 0 6px;display:flex;align-items:baseline;gap:10px}
+#cnt{font:700 30px 'Roboto Serif',serif;color:var(--navy)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:10px}.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+ul{list-style:none;padding:0;margin:8px 0}
+li.it{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:9px 10px;margin-bottom:6px}
+li.it .nm{flex:1;font-family:'Roboto Serif',serif;font-size:14px}li.it small{color:var(--muted)}
+li.it button{border:0;border-radius:5px;padding:6px 10px;color:#fff;background:var(--royal);font-size:12px}
+.seg{display:flex;margin:8px 0}.seg button{flex:1;border:1px solid var(--navy);background:#fff;padding:9px;font-size:13px;color:var(--navy)}
+.seg button.on{background:var(--navy);color:#fff}
+label{display:block;font-size:12px;font-weight:600;color:var(--navy);margin:12px 0 4px}
+.note{font-size:12px;color:var(--muted);font-family:'Roboto Serif',serif;font-style:italic;margin:8px 0}
+#toast{position:fixed;left:12px;right:12px;top:60px;background:var(--ink);color:#fff;padding:10px 12px;border-radius:6px;display:none;z-index:9;font-size:13px}
+/* cards */
+#print{display:none}
+.card{width:85.6mm;height:54mm;border:.2mm dashed #999;display:flex;flex-direction:column;overflow:hidden;background:#fff;break-inside:avoid;font-family:'Inconsolata',monospace}
+.card .band{background:#0A1A40;color:#F8F0DC;font:700 9pt 'Roboto Serif',serif;padding:2.2mm 4mm;display:flex;align-items:center;gap:2mm;letter-spacing:.3px}
+.card .band img{height:6mm}
+.card .body{flex:1;display:flex;align-items:center;padding:2mm 4mm;gap:3mm;border-bottom:1.6mm solid #C8920A}
+.card .info{flex:1;min-width:0}.card .nm{font:700 11.5pt/1.15 'Roboto Serif',serif;color:#0A1A40;word-break:break-word}
+.card .id{font:600 11pt 'Inconsolata',monospace;color:#1A3070;margin-top:1.5mm}.card .pr{font:9pt 'Roboto Serif',serif;color:#5A6585;margin-top:1mm}
+.card .qr{width:31mm;height:31mm;image-rendering:pixelated}
+#cardsOut{display:grid;grid-template-columns:repeat(auto-fill,minmax(85.6mm,1fr));gap:6px;margin-top:10px;overflow:auto}
+@media print{
+ @page{size:A4;margin:12mm 9mm}
+ body>*{display:none!important}
+ #print{display:grid!important;grid-template-columns:repeat(2,85.6mm);gap:0;justify-content:center}
+ .card{border:.2mm dashed #bbb}
+}
+</style></head>
+<body>
+<div id="app">
+ <header><b>RWRC Scan</b><span id="pending"></span><span id="net"></span></header>
+ <main>
+  <section id="v-scan" class="view on">
+   <select id="sess"></select>
+   <div class="cam"><video id="vid" playsinline muted></video><div class="frame"></div><div id="banner"><div class="t"></div><div class="s"></div></div></div>
+   <div class="count"><div id="cnt">0 / 0</div><span class="serif">present</span></div>
+   <div class="bar"><i id="fill"></i></div>
+   <div class="row"><button class="b ok" id="camBtn">Start camera</button><button class="b" id="undoBtn">Undo last</button></div>
+   <ul id="recent"></ul>
+  </section>
+  <section id="v-list" class="view">
+   <input type="text" id="q" placeholder="Search name or ID">
+   <div class="seg"><button id="sgNot" class="on">Not yet</button><button id="sgPres">Present</button></div>
+   <div id="listInfo" class="note"></div>
+   <ul id="list"></ul>
+  </section>
+  <section id="v-cards" class="view">
+   <label>Card header text</label><input type="text" id="hdrTxt" value="RWRC Review Center">
+   <label>Logo (optional, used for this print only)</label><input type="file" id="logo" accept="image/*">
+   <label>Program</label><select id="fProg"></select>
+   <label>Specialization</label><select id="fSpec"></select>
+   <div class="row"><button class="b go" id="showCards">Preview cards</button><button class="b ok" id="printCards">Print</button></div>
+   <div class="note">Cards print 10 per A4 page (85.6 × 54 mm). Set the browser's print scale to 100% and margins to default.</div>
+   <div id="cardMsg" class="note"></div>
+   <div id="cardsOut"></div>
+  </section>
+  <section id="v-set" class="view">
+   <label>Scanner API URL (from Class Record > QR > Show API URL)</label><input type="url" id="url" placeholder="https://script.google.com/macros/s/.../exec">
+   <label>PIN</label><input type="password" id="pin" autocomplete="off">
+   <label>This device's name (shows in the scan log)</label><input type="text" id="dev" placeholder="e.g. Sai phone">
+   <div class="row"><button class="b go" id="connect">Connect</button><button class="b" id="signout">Sign out</button></div>
+   <div id="setMsg" class="note"></div>
+   <div class="note">Sign out on shared phones: it deletes the saved PIN and student list from the device.</div>
+  </section>
+ </main>
+ <nav><button data-v="scan" class="on">Scan</button><button data-v="list">List</button><button data-v="cards">Cards</button><button data-v="set">Settings</button></nav>
+</div>
+<div id="toast"></div>
+<div id="print"></div>
+<script>
+// ---- load libraries with a fallback host
+function loadLib(urls,test,cb){var i=0;(function next(){if(test()){cb&&cb();return}if(i>=urls.length)return;var s=document.createElement('script');s.src=urls[i++];s.onload=next;s.onerror=next;document.head.appendChild(s)})()}
+loadLib(['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'],function(){return window.jsQR});
+loadLib(['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'],function(){return window.qrcode});
+
+const $=id=>document.getElementById(id);
+const S={cfg:JSON.parse(localStorage.getItem('rw_cfg')||'{}'),roster:[],map:{},byId:{},sessions:[],sess:null,present:new Set(),appl:new Set(),
+  queue:JSON.parse(localStorage.getItem('rw_queue')||'[]'),recent:[],syncing:false,stream:null,last:{},cool:0,seg:'not',logo:''};
+let actx=null;
+
+function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none'},3500)}
+function persistQ(){localStorage.setItem('rw_queue',JSON.stringify(S.queue));updatePending()}
+function updatePending(err){var p=$('pending');p.textContent=S.queue.length?('● '+S.queue.length+' unsynced'):'';p.title=err||''}
+function netState(){$('net').textContent=navigator.onLine?'online':'offline'}
+window.addEventListener('online',function(){netState();sync()});window.addEventListener('offline',netState);netState();
+
+async function api(action,body){
+  var ac=new AbortController(),to=setTimeout(function(){ac.abort()},action==='scan'?20000:10000);
+  try{
+    var r=await fetch(S.cfg.url,{method:'POST',signal:ac.signal,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:action,pin:S.cfg.pin},body||{}))});
+    var j=await r.json();if(!j.ok)throw new Error(j.error||'Server error');return j;
+  }catch(e){if(e.name==='AbortError')throw new Error('No response (weak signal)');throw e}
+  finally{clearTimeout(to)}
+}
+
+// ---- navigation
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+  document.querySelectorAll('.view').forEach(function(v){v.classList.remove('on')});$('v-'+b.dataset.v).classList.add('on');
+  if(b.dataset.v==='list')renderList();}});
+function go(v){document.querySelector('nav button[data-v="'+v+'"]').click()}
+
+// ---- connect / data
+function index(){S.map={};S.byId={};S.roster.forEach(function(s){S.map[s.t]=s;S.byId[s.id]=s})}
+function localISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function sessLabel(s){return s.date+' · '+(s.area||'(no area)')+(s.group&&s.group!=='All'?' · '+s.group:'')+(s.topic?' · '+s.topic:'')}
+function fillSessions(){
+  var sel=$('sess');sel.innerHTML='';
+  S.sessions.forEach(function(s,i){var o=document.createElement('option');o.value=i;o.textContent=sessLabel(s);sel.appendChild(o)});
+  if(!S.sessions.length){S.sess=null;return}
+  var today=localISO(new Date()),pick=S.sessions.findIndex(function(s){return s.date===today});
+  if(pick<0){var past=S.sessions.filter(function(s){return s.date<today});pick=past.length?S.sessions.indexOf(past[past.length-1]):0}
+  sel.value=pick;S.sess=S.sessions[pick];
+}
+$('sess').onchange=function(){S.sess=S.sessions[+this.value];S.present=new Set();S.appl=new Set();renderCount();loadLive()};
+async function connect(){
+  $('setMsg').textContent='Connecting…';
+  try{
+    var j=await api('init');S.roster=j.roster;S.sessions=j.sessions;
+    localStorage.setItem('rw_cache',JSON.stringify({roster:j.roster,sessions:j.sessions}));
+    index();fillSessions();fillFilters();await loadLive();
+    $('setMsg').textContent='Connected. '+j.roster.length+' students with QR codes'+(j.noToken?(' — '+j.noToken+' still have none (run Assign missing QR codes in the sheet)'):'')+'.';
+    return true;
+  }catch(e){
+    var c=JSON.parse(localStorage.getItem('rw_cache')||'null');
+    if(c&&S.cfg.url){S.roster=c.roster;S.sessions=c.sessions;index();fillSessions();fillFilters();$('setMsg').textContent='Offline mode (saved list). '+e.message}
+    else $('setMsg').textContent='Could not connect: '+e.message;
+    return false;
+  }
+}
+async function loadLive(){
+  if(!S.sess)return;
+  try{
+    var j=await api('live',{col:S.sess.col,date:S.sess.date});
+    S.present=new Set(j.presentIds);S.appl=new Set(j.applicableIds);
+    S.queue.forEach(function(q){if(q.col===S.sess.col&&q.date===S.sess.date){var st=S.map[q.t];if(st)S.present.add(st.id)}});
+    renderCount();renderList();
+  }catch(e){if(/out of date/.test(e.message))toast(e.message)}
+}
+$('connect').onclick=async function(){
+  S.cfg={url:$('url').value.trim(),pin:$('pin').value,device:$('dev').value.trim()};
+  localStorage.setItem('rw_cfg',JSON.stringify(S.cfg));
+  if(await connect())go('scan');
+};
+$('signout').onclick=function(){if(confirm('Delete the saved PIN and student list from this device?')){localStorage.clear();location.reload()}};
+
+// ---- feedback
+function beep(kind){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);
+  o.frequency.value=kind===2?900:kind===1?520:180;o.type=kind===0?'sawtooth':'sine';g.gain.value=.15;o.start();o.stop(actx.currentTime+(kind===0?.3:.1))}catch(e){}
+  if(navigator.vibrate)navigator.vibrate(kind===2?40:[80,60,80]);
+}
+function flash(kind,t,s){var b=$('banner');b.className=kind+' show';b.querySelector('.t').textContent=t;b.querySelector('.s').textContent=s||'';clearTimeout(flash.h);flash.h=setTimeout(function(){b.classList.remove('show')},1500)}
+
+// ---- marking
+function handleCode(raw){
+  var now=Date.now();
+  if(raw.indexOf('RW:')!==0){if(now-S.cool>1500){flash('bad','Not an RWRC card');S.cool=now}return}
+  var t=raw.slice(3);if(S.last[t]&&now-S.last[t]<2500)return;S.last[t]=now;mark(t,'scan');
+}
+function mark(t,how){
+  if(!S.sess){flash('bad','Pick a session first');return}
+  var st=S.map[t];
+  if(!st){flash('bad','Unknown card');beep(0);return}
+  if(st.st!=='Active'){flash('bad',st.n,'Status: '+st.st);beep(0);return}
+  if(!S.appl.has(st.id)){flash('bad',st.n,'Not in this session\'s group');beep(0);return}
+  if(S.present.has(st.id)){flash('warn',st.n,'Already marked present');beep(1);return}
+  S.present.add(st.id);S.queue.push({t:t,ts:Date.now(),col:S.sess.col,date:S.sess.date,how:how});persistQ();
+  S.recent.unshift({id:st.id,n:st.n,t:t,time:new Date()});S.recent=S.recent.slice(0,10);
+  flash('ok',st.n,st.p+(st.s?' · '+st.s:''));beep(2);
+  renderCount();renderRecent();renderList();sync();
+}
+async function unmark(t){
+  var st=S.map[t];if(!st||!S.sess)return;
+  var qi=S.queue.findIndex(function(q){return q.t===t&&q.col===S.sess.col&&q.date===S.sess.date});
+  if(qi>=0){S.queue.splice(qi,1);persistQ()}
+  else{try{await api('undo',{col:S.sess.col,date:S.sess.date,t:t,device:S.cfg.device})}catch(e){toast(e.message);return}}
+  S.present.delete(st.id);S.recent=S.recent.filter(function(r){return r.t!==t});renderCount();renderRecent();renderList();
+}
+$('undoBtn').onclick=function(){if(S.recent[0])unmark(S.recent[0].t);else toast('Nothing to undo')};
+
+async function sync(){
+  if(S.syncing||!S.queue.length||!navigator.onLine)return;S.syncing=true;
+  try{
+    var first=S.queue[0],batch=S.queue.filter(function(q){return q.col===first.col&&q.date===first.date}).slice(0,60);
+    var j=await api('scan',{col:first.col,date:first.date,device:S.cfg.device||'',scans:batch.map(function(q){return{t:q.t,ts:q.ts,how:q.how}})});
+    S.queue=S.queue.filter(function(q){return batch.indexOf(q)<0});persistQ();
+    j.results.forEach(function(r){
+      if(r.result==='OK'||r.result==='DUPLICATE')return;
+      var st=S.map[r.t];if(st&&S.sess&&S.sess.col===first.col)S.present.delete(st.id);
+      toast((st?st.n:'Card')+': '+r.result+' (not recorded)');
+    });
+    renderCount();renderList();S.syncing=false;if(S.queue.length)sync();
+  }catch(e){S.syncing=false;updatePending(e.message);if(/out of date|PIN/.test(e.message))toast(e.message)}
+}
+setInterval(sync,4000);setInterval(loadLive,25000);
+
+// ---- rendering
+function renderCount(){
+  var n=0;S.appl.forEach(function(id){if(S.present.has(id))n++});
+  $('cnt').textContent=n+' / '+S.appl.size;$('fill').style.width=(S.appl.size?Math.round(100*n/S.appl.size):0)+'%';
+}
+function renderRecent(){
+  var ul=$('recent');ul.innerHTML='';
+  S.recent.forEach(function(r){var li=document.createElement('li');li.className='it';li.innerHTML='<span class="nm"></span><small></small>';
+    li.querySelector('.nm').textContent=r.n;li.querySelector('small').textContent=r.time.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});ul.appendChild(li)});
+}
+function renderList(){
+  if(!$('v-list').classList.contains('on'))return;
+  var q=$('q').value.trim().toLowerCase(),ul=$('list');ul.innerHTML='';
+  var rows=S.roster.filter(function(s){return S.appl.has(s.id)&&(S.seg==='not'?!S.present.has(s.id):S.present.has(s.id))&&(!q||s.n.toLowerCase().indexOf(q)>=0||s.id.toLowerCase().indexOf(q)>=0)});
+  rows.sort(function(a,b){return a.n.localeCompare(b.n)});
+  $('listInfo').textContent=rows.length+(S.seg==='not'?' not yet arrived':' present')+' (tap to '+(S.seg==='not'?'mark present':'undo')+')';
+  rows.slice(0,200).forEach(function(s){var li=document.createElement('li');li.className='it';li.innerHTML='<span class="nm"></span><small></small><button></button>';
+    li.querySelector('.nm').textContent=s.n;li.querySelector('small').textContent=s.id;var b=li.querySelector('button');b.textContent=S.seg==='not'?'Mark':'Undo';
+    b.onclick=function(){if(S.seg==='not')mark(s.t,'manual');else if(confirm('Undo '+s.n+'?'))unmark(s.t)};ul.appendChild(li)});
+}
+$('q').oninput=renderList;
+$('sgNot').onclick=function(){S.seg='not';$('sgNot').classList.add('on');$('sgPres').classList.remove('on');renderList()};
+$('sgPres').onclick=function(){S.seg='pres';$('sgPres').classList.add('on');$('sgNot').classList.remove('on');renderList()};
+
+// ---- camera
+$('camBtn').onclick=async function(){
+  if(S.stream){S.stream.getTracks().forEach(function(t){t.stop()});S.stream=null;$('vid').srcObject=null;this.textContent='Start camera';return}
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    S.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    var v=$('vid');v.srcObject=S.stream;await v.play();this.textContent='Stop camera';loop();
+    try{S.wl=await navigator.wakeLock.request('screen')}catch(e){}
+  }catch(e){toast('Camera: '+e.message)}
+};
+var cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+function loop(){
+  if(!S.stream)return;var v=$('vid');
+  if(v.videoWidth&&window.jsQR){var w=Math.min(640,v.videoWidth),h=Math.round(v.videoHeight*w/v.videoWidth);cv.width=w;cv.height=h;cx.drawImage(v,0,0,w,h);
+    var d=cx.getImageData(0,0,w,h),q=jsQR(d.data,w,h,{inversionAttempts:'dontInvert'});if(q&&q.data)handleCode(q.data)}
+  setTimeout(function(){requestAnimationFrame(loop)},90);
+}
+
+// ---- cards
+function fillFilters(){
+  var progs=[],specs=[];S.roster.forEach(function(s){if(progs.indexOf(s.p)<0)progs.push(s.p);if(s.s&&specs.indexOf(s.s)<0)specs.push(s.s)});
+  $('fProg').innerHTML='<option value="">All programs</option>'+progs.sort().map(function(p){return'<option>'+p+'</option>'}).join('');
+  $('fSpec').innerHTML='<option value="">All specializations</option>'+specs.sort().map(function(p){return'<option>'+p+'</option>'}).join('');
+}
+$('logo').onchange=function(){var f=this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){S.logo=r.result;buildCards()};r.readAsDataURL(f)};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function cardHTML(s){
+  var qr=qrcode(0,'M');qr.addData('RW:'+s.t);qr.make();
+  return '<div class="card"><div class="band">'+(S.logo?'<img src="'+S.logo+'">':'')+'<span>'+esc($('hdrTxt').value)+'</span></div><div class="body"><div class="info"><div class="nm">'+esc(s.n)+'</div><div class="id">'+esc(s.id)+'</div><div class="pr">'+esc(s.p+(s.s?' · '+s.s:''))+'</div></div><img class="qr" src="'+qr.createDataURL(10,0)+'"></div></div>';
+}
+function buildCards(){
+  if(!window.qrcode){toast('QR library still loading, try again');return 0}
+  var p=$('fProg').value,sp=$('fSpec').value;
+  var rows=S.roster.filter(function(s){return s.st!=='Dropped'&&(!p||s.p===p)&&(!sp||s.s===sp)}).sort(function(a,b){return a.n.localeCompare(b.n)});
+  var html=rows.map(cardHTML).join('');$('cardsOut').innerHTML=html;$('print').innerHTML=html;
+  $('cardMsg').textContent=rows.length+' cards ready.'+(S.roster.length?'':' Connect first.');return rows.length;
+}
+$('showCards').onclick=buildCards;
+$('printCards').onclick=function(){if(buildCards())setTimeout(function(){window.print()},300)};
+
+// ---- offline app shell
+if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+
+// ---- start
+$('url').value=S.cfg.url||'';$('pin').value=S.cfg.pin||'';$('dev').value=S.cfg.device||'';updatePending();
+if(S.cfg.url&&S.cfg.pin)connect();else go('set');
+</script>
+</body></html>
